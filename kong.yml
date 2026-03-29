@@ -1,0 +1,96 @@
+_format_version: "3.0"
+_transform: true
+
+services:
+
+  # .NET
+  - name: renticar-api-service
+    url: http://renticar-api:80
+    connect_timeout: 10000
+    write_timeout: 60000
+    read_timeout: 60000
+    retries: 3
+    routes:
+      - name: renticar-api-route
+        paths:
+          - /api
+          - /swagger
+        strip_path: false
+        preserve_host: true
+        protocols:
+          - http
+          - https
+
+  # AI
+  - name: renticar-ai-service
+    url: grpc://renticar-ai:50051
+    connect_timeout: 10000
+    write_timeout: 120000
+    read_timeout: 120000
+    retries: 2
+    routes:
+      - name: renticar-ai-route
+        paths:
+          - /grpc
+        protocols:
+          - grpc
+          - grpcs
+
+  # Node.js Chat Service
+  - name: renticar-chat-service
+    url: http://renticar-chat-service:3001
+    connect_timeout: 10000
+    write_timeout: 120000
+    read_timeout: 120000
+    retries: 2
+    routes:
+      - name: renticar-chat-route
+        paths:
+          - /chat
+        strip_path: true
+        preserve_host: true
+        protocols:
+          - http
+          - https
+
+plugins:
+
+  - name: rate-limiting
+    config:
+      minute: 200
+      hour: 5000
+      policy: local
+      fault_tolerant: true
+      hide_client_headers: false
+
+  # CORS — cho phép FE gọi API qua Kong
+  - name: cors
+    config:
+      origins:
+        - "http://localhost:5173"
+        - "https://localhost:5173"
+        - "http://localhost:4200"
+        - "https://react-comp-181401-car-rental-system.vercel.app"
+      methods:
+        - GET
+        - POST
+        - PUT
+        - PATCH
+        - DELETE
+        - OPTIONS
+      headers:
+        - Content-Type
+        - Authorization
+        - Accept
+        - Origin
+        - X-Requested-With
+      exposed_headers:
+        - X-Auth-Token
+      credentials: true
+      max_age: 3600
+      preflight_continue: false
+
+  - name: request-size-limiting
+    config:
+      allowed_payload_size: 50
+      size_unit: megabytes
